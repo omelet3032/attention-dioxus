@@ -1,4 +1,9 @@
+use std::time::Duration;
+use std::time::SystemTime;
+
 use dioxus::prelude::*;
+
+const MAIN_CSS: Asset = asset!("/assets/main.css");
 
 fn main() {
     dioxus::launch(App);
@@ -6,15 +11,20 @@ fn main() {
 
 #[component]
 fn App() -> Element {
-    let mut text_content = use_signal(|| String::from("여기에 글을 작성하세요..."));
+    rsx! {
+    document::Stylesheet { href: MAIN_CSS }
+    Textarea{}
+    Timer {}
+    }
+}
+
+#[component]
+fn Textarea() -> Element {
+    let mut text_content = use_signal(|| String::from(""));
 
     rsx! {
 
          div {
-                class: "app-container",
-
-                h1 { "Dioxus 글쓰기 앱" }
-
                 // 2. textarea 요소를 만듭니다.
                 textarea {
                     class: "editor-textarea",
@@ -32,13 +42,39 @@ fn App() -> Element {
                     }
                 }
 
-                // 5. (디버깅용) 현재 Signal에 저장된 내용을 실시간으로 보여주는 부분
-                div {
-                    class: "preview-area",
-                    h3 { "실시간 미리보기:" }
-                    p { "{text_content}" }
-                }
             }
 
     }
 }
+
+#[component]
+fn Timer() -> Element {
+    let mut time_display = use_signal(|| String::from("05:00"));
+    rsx! {
+        div {
+            id: "timer-button", // CSS 스타일링을 위한 ID
+
+            // 시간 표시
+            div {
+                id: "time-display",
+                "{time_display}"
+            }
+
+            // 시작 버튼
+            button {
+                class: "start-button",
+                onclick: move |_| {
+                    
+                },
+            }
+        }
+    }
+}
+
+// 초를 "분:초" 형식으로 변환하는 헬퍼 함수
+fn format_time(total_seconds: u64) -> String {
+    let minutes = total_seconds / 60;
+    let seconds = total_seconds % 60;
+    format!("{:02}:{:02}", minutes, seconds)
+}
+

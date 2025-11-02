@@ -8,6 +8,11 @@ edition = "2021"
 
 [dependencies]
 dioxus = { version = "0.6.0", features = [] }
+futures = "0.3.31"
+gloo-timers = { version = "0.3.0", features = ["futures"]}
+serde = "1.0.228"
+tokio = { version = "1.48.0", features = ["time"] }
+
 
 [features]
 default = ["desktop"]

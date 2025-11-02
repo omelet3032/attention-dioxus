@@ -1,46 +1,57 @@
-/* App-wide styling */
 body {
-    background-color: #0f1116;
-    color: #ffffff;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    margin: 20px;
-}
-
-#hero {
+    /* margin: 0; */
+    background-color: black;
+    /* font-family: sans-serif; */
     margin: 0;
+    padding: 0;
+    overflow: hidden;
     display: flex;
-    flex-direction: column;
     justify-content: center;
     align-items: center;
+    height: 100vh;
 }
 
-#links {
-    width: 400px;
-    text-align: left;
-    font-size: x-large;
+.editor-textarea {
+    width: 90%;
+    height: 90vh;
+    max-width: 800px;
+    background-color: rgb(23, 22, 22);
     color: white;
+    line-height: 1.6;
+    font-size: 16px;
+    border: none;
+    resize: none;
+    /* 사용자 크기 임의 조절 불 */
+    outline: none;
+    /* 포커스 시 테두리 제거 */
+}
+
+/* 타이머와 버튼을 감싸는 컨테이너 */
+#timer-button {
     display: flex;
     flex-direction: column;
+    /* 요소들을 세로로 정렬 */
+    align-items: center;
+    gap: 20px;
+    /* 시간과 버튼 사이의 간격 */
 }
 
-#links a {
+/* 시간 표시 스타일 */
+#time-display {
+    font-size: 5em;
+    /* 적당히 큰 글자 크기 */
+    font-weight: 300;
+    /* 약간 얇은 글씨체 */
+}
+
+/* 버튼 스타일 */
+.start-button {
+    padding: 8px 20px;
+    font-size: 1em;
     color: white;
-    text-decoration: none;
-    margin-top: 20px;
-    margin: 10px 0px;
-    border: white 1px solid;
+    background-color: transparent;
+    border: 1px solid white;
     border-radius: 5px;
-    padding: 10px;
-}
-
-#links a:hover {
-    background-color: #1f1f1f;
     cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
 }
-
-#header {
-    max-width: 1200px;
-}
-
-
-
