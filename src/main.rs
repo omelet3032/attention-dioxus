@@ -1,5 +1,7 @@
-use std::time::Duration;
-use std::time::SystemTime;
+use std::time::{Duration, Instant};
+use tokio::time::sleep;
+use std::fmt::Formatter;
+use std::fmt::Display;
 
 use dioxus::prelude::*;
 
@@ -12,9 +14,18 @@ fn main() {
 #[component]
 fn App() -> Element {
     rsx! {
-    document::Stylesheet { href: MAIN_CSS }
-    Textarea{}
-    Timer {}
+        document::Stylesheet { href: MAIN_CSS }
+        // 최상위 div에 app-container 클래스를 추가합니다.
+        div {
+            class: "app-container",
+            main {
+                class: "editor",
+                textarea {
+                    class: "editor-textarea",
+                }
+            }
+            Timer {}
+        }
     }
 }
 
@@ -49,7 +60,19 @@ fn Textarea() -> Element {
 
 #[component]
 fn Timer() -> Element {
-    let mut time_display = use_signal(|| String::from("05:00"));
+
+    let timer = use_signal(|| PomoTimer::new(Duration::from_secs(25 * 60)));
+
+    use_coroutine(move |mut _rx: UnboundedReceiver<()>| {
+        to_owned![timer];
+        async move {
+            loop {
+                sleep(Duration::from_millis(200)).await;
+                timer.with_mut(|t| t.update());
+            }
+        }
+    });
+
     rsx! {
         div {
             id: "timer-button", // CSS 스타일링을 위한 ID
@@ -57,24 +80,65 @@ fn Timer() -> Element {
             // 시간 표시
             div {
                 id: "time-display",
-                "{time_display}"
+                "{timer}"
             }
 
             // 시작 버튼
             button {
                 class: "start-button",
                 onclick: move |_| {
-                    
+
                 },
             }
         }
     }
 }
 
-// 초를 "분:초" 형식으로 변환하는 헬퍼 함수
-fn format_time(total_seconds: u64) -> String {
-    let minutes = total_seconds / 60;
-    let seconds = total_seconds % 60;
-    format!("{:02}:{:02}", minutes, seconds)
+#[derive(Clone, Copy)]
+struct PomoTimer {
+    work_duration: Duration,
+    deadline: Instant,
+    state: PomoTimerState,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum PomoTimerState {
+    Working,
+    Inactive,
+}
+
+impl PomoTimer {
+    fn new(work_duration: Duration) -> Self {
+        let deadline = Instant::now() + work_duration;
+
+        Self {
+            work_duration,
+            deadline,
+            state: PomoTimerState::Inactive,
+        }
+    }
+
+    fn update(&mut self) {
+        if self.state == PomoTimerState::Working && self.time_left().is_zero() {
+            self.state == PomoTimerState::Inactive;
+        }
+    }
+
+    fn time_left(&self) -> Duration {
+        self.deadline.saturating_duration_since(Instant::now())
+    }
+
+    fn start(&mut self) {
+        self.deadline = Instant::now() + self.work_duration;
+        self.state = PomoTimerState::Working;
+    }
+}
+
+impl Display for PomoTimer {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let total_seconds = self.time_left().as_secs();
+        let minutes = total_seconds / 60;
+        let seconds = total_seconds % 60;
+        write!(f, "{:02}:{:02}", minutes, seconds)
+    }
+}
