@@ -1,7 +1,8 @@
+use dioxus::html::geometry::euclid::num::Ceil;
+use std::fmt::Display;
+use std::fmt::Formatter;
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
-use std::fmt::Formatter;
-use std::fmt::Display;
 
 use dioxus::prelude::*;
 
@@ -60,15 +61,24 @@ fn Textarea() -> Element {
 
 #[component]
 fn Timer() -> Element {
-
-    let timer = use_signal(|| PomoTimer::new(Duration::from_secs(25 * 60)));
+    let mut timer = use_signal(|| PomoTimer::new(Duration::from_secs(10)));
 
     use_coroutine(move |mut _rx: UnboundedReceiver<()>| {
         to_owned![timer];
         async move {
             loop {
-                sleep(Duration::from_millis(200)).await;
                 timer.with_mut(|t| t.update());
+                sleep(Duration::from_millis(200)).await;
+                /*
+                   사용자가 정지를 누르면 코루틴 비동기가 멈춰야 한다.
+                   if 사용자 정지 {
+                       timer.stop();
+                       if 사용자 시작 {
+                           timer.start();
+                       }
+                   }
+                */
+                
             }
         }
     });
@@ -87,9 +97,12 @@ fn Timer() -> Element {
             button {
                 class: "start-button",
                 onclick: move |_| {
-
+                   timer.with_mut(|t| t.start()); 
                 },
+                "start😎"
             }
+
+
         }
     }
 }
@@ -120,7 +133,7 @@ impl PomoTimer {
 
     fn update(&mut self) {
         if self.state == PomoTimerState::Working && self.time_left().is_zero() {
-            self.state == PomoTimerState::Inactive;
+            self.state = PomoTimerState::Inactive;
         }
     }
 
@@ -136,7 +149,7 @@ impl PomoTimer {
 
 impl Display for PomoTimer {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        let total_seconds = self.time_left().as_secs();
+        let total_seconds = self.time_left().as_secs_f64().ceil() as u64;
         let minutes = total_seconds / 60;
         let seconds = total_seconds % 60;
         write!(f, "{:02}:{:02}", minutes, seconds)
