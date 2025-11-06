@@ -69,6 +69,17 @@
     transition: background-color 0.2s, color 0.2s;
   }
 
+  .stop-button {
+    padding: 8px 20px;
+    font-size: 1em;
+    color: white;
+    background-color: transparent;
+    border: 1px solid white;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+  }
+
   .start-button:hover {
     background-color: white;
     color: black;

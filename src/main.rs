@@ -1,10 +1,9 @@
-use dioxus::html::geometry::euclid::num::Ceil;
+use dioxus::prelude::*;
+use futures_util::StreamExt;
 use std::fmt::Display;
 use std::fmt::Formatter;
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
-
-use dioxus::prelude::*;
 
 const MAIN_CSS: Asset = asset!("/assets/main.css");
 
@@ -63,24 +62,51 @@ fn Textarea() -> Element {
 fn Timer() -> Element {
     let mut timer = use_signal(|| PomoTimer::new(Duration::from_secs(10)));
 
-    use_coroutine(move |mut _rx: UnboundedReceiver<()>| {
+    let tx = use_coroutine(move |mut rx: UnboundedReceiver<TimerCommand>| {
         to_owned![timer];
+
         async move {
+
             loop {
-                timer.with_mut(|t| t.update());
-                sleep(Duration::from_millis(200)).await;
-                /*
-                   사용자가 정지를 누르면 코루틴 비동기가 멈춰야 한다.
-                   if 사용자 정지 {
-                       timer.stop();
-                       if 사용자 시작 {
-                           timer.start();
-                       }
-                   }
-                */
-                
+                if let Some(TimerCommand) = rx.next().await {
+                    match TimerCommand {
+                        TimerCommand::Start => {
+                            timer.with_mut(|t| t.start());
+                        }
+                        TimerCommand::Stop => {
+                            timer.with_mut(|t| t.stop());
+                        }
+                    }
+                }
             }
         }
+        /* async move {
+            let mut running = false;
+
+            while let Some(TimerCommand) = rx.next().await {
+                match TimerCommand {
+                    TimerCommand::Start => {
+                        timer.with_mut(|t| t.update());
+                        // sleep(Duration::from_millis(200)).await;
+                        running = true;
+
+                        while running {
+                            timer.with_mut(|t| t.update());
+                            sleep(Duration::from_millis(200)).await;
+
+                            // 시간이 다 되면 자동 정지
+                            if timer.read().state == PomoTimerState::Inactive {
+                                running = false;
+                            }
+                        }
+                    }
+                    TimerCommand::Stop => {
+                        timer.with_mut(|t| t.stop());
+                        running = false;
+                    }
+                }
+            }
+        } */
     });
 
     rsx! {
@@ -96,15 +122,24 @@ fn Timer() -> Element {
             // 시작 버튼
             button {
                 class: "start-button",
-                onclick: move |_| {
-                   timer.with_mut(|t| t.start()); 
-                },
+                onclick: move |_| tx.send(TimerCommand::Start),
                 "start😎"
+            }
+
+            button {
+                class:"stop-button",
+                onclick: move |_| tx.send(TimerCommand::Stop),
+                "Stop"
             }
 
 
         }
     }
+}
+
+enum TimerCommand {
+    Start,
+    Stop,
 }
 
 #[derive(Clone, Copy)]
@@ -131,6 +166,15 @@ impl PomoTimer {
         }
     }
 
+    fn reset(&mut self, work_duration: Duration) {
+        self.deadline = Instant::now() + work_duration;
+        self.state = PomoTimerState::Inactive;
+    /* 
+        work_duration을 초기화후
+        PomoTimerStatr를 Inactive로 변경
+     */        
+    }
+
     fn update(&mut self) {
         if self.state == PomoTimerState::Working && self.time_left().is_zero() {
             self.state = PomoTimerState::Inactive;
@@ -144,6 +188,10 @@ impl PomoTimer {
     fn start(&mut self) {
         self.deadline = Instant::now() + self.work_duration;
         self.state = PomoTimerState::Working;
+    }
+
+    fn stop(&mut self) {
+        self.state = PomoTimerState::Inactive;
     }
 }
 
