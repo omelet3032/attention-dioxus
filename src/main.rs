@@ -60,53 +60,50 @@ fn Textarea() -> Element {
 
 #[component]
 fn Timer() -> Element {
-    let mut timer = use_signal(|| PomoTimer::new(Duration::from_secs(10)));
+    let initial_duration = Duration::from_secs(10);
+    let timer = use_signal(|| PomoTimer::new(initial_duration));
 
     let tx = use_coroutine(move |mut rx: UnboundedReceiver<TimerCommand>| {
         to_owned![timer];
 
         async move {
-
-            loop {
-                if let Some(TimerCommand) = rx.next().await {
-                    match TimerCommand {
-                        TimerCommand::Start => {
-                            timer.with_mut(|t| t.start());
-                        }
-                        TimerCommand::Stop => {
-                            timer.with_mut(|t| t.stop());
-                        }
-                    }
-                }
-            }
-        }
-        /* async move {
-            let mut running = false;
-
             while let Some(TimerCommand) = rx.next().await {
                 match TimerCommand {
                     TimerCommand::Start => {
-                        timer.with_mut(|t| t.update());
-                        // sleep(Duration::from_millis(200)).await;
-                        running = true;
+                        timer.with_mut(|t| t.start());
 
-                        while running {
-                            timer.with_mut(|t| t.update());
-                            sleep(Duration::from_millis(200)).await;
-
-                            // 시간이 다 되면 자동 정지
-                            if timer.read().state == PomoTimerState::Inactive {
-                                running = false;
+                        loop {
+                            if let Ok(Some(command)) = rx.try_next() {
+                                match command {
+                                    TimerCommand::Pause => {
+                                        timer.with_mut(|t| t.pause());
+                                        break;
+                                    }
+                                    TimerCommand::Stop => {
+                                        timer.with_mut(|t| t.stop());
+                                        break;
+                                    }
+                                    _ => {}
+                                }
                             }
+
+                            timer.with_mut(|t| t.update());
+
+                            if timer.read().state == PomoTimerState::Inactive {
+                                break;
+                            }
+
+                            sleep(Duration::from_millis(200)).await;
                         }
                     }
-                    TimerCommand::Stop => {
-                        timer.with_mut(|t| t.stop());
-                        running = false;
-                    }
+                    _ => {}
                 }
+                // stop()시 break만나면 여기로 빠져나오는데 여기에 PomoTimer new()로 초기화하는건 어
+                // timer.set(PomoTimer::new(Duration::from_secs(10)));
+                timer.write().reset(initial_duration);
+                // timer.with_mut(|t| t.reset(initial_duration));
             }
-        } */
+        }
     });
 
     rsx! {
@@ -119,11 +116,24 @@ fn Timer() -> Element {
                 "{timer}"
             }
 
-            // 시작 버튼
             button {
                 class: "start-button",
-                onclick: move |_| tx.send(TimerCommand::Start),
-                "start😎"
+                onclick: move |_| {
+                    let current_state = timer.read().state;
+
+                    if current_state == PomoTimerState::Working {
+                        tx.send(TimerCommand::Pause);
+                    } else {
+                        tx.send(TimerCommand::Start);
+                    }
+                },
+
+                {
+                    match timer.read().state {
+                        PomoTimerState::Working => "pause🤣",
+                        PomoTimerState::Inactive => "start😎",
+                    }
+                }
             }
 
             button {
@@ -140,11 +150,14 @@ fn Timer() -> Element {
 enum TimerCommand {
     Start,
     Stop,
+    Pause,
 }
 
 #[derive(Clone, Copy)]
 struct PomoTimer {
     work_duration: Duration,
+    initial_duration: Duration,
+    time_left: Duration,
     deadline: Instant,
     state: PomoTimerState,
 }
@@ -152,27 +165,24 @@ struct PomoTimer {
 #[derive(Clone, Copy, PartialEq)]
 enum PomoTimerState {
     Working,
+    Paused,
     Inactive,
 }
 
 impl PomoTimer {
     fn new(work_duration: Duration) -> Self {
-        let deadline = Instant::now() + work_duration;
-
         Self {
             work_duration,
-            deadline,
+            initial_duration: work_duration,
+            time_left: work_duration,
+            deadline: Instant::now(),
             state: PomoTimerState::Inactive,
         }
     }
 
-    fn reset(&mut self, work_duration: Duration) {
-        self.deadline = Instant::now() + work_duration;
+    fn reset(&mut self, initial_duration: Duration) {
         self.state = PomoTimerState::Inactive;
-    /* 
-        work_duration을 초기화후
-        PomoTimerStatr를 Inactive로 변경
-     */        
+        self.work_duration = self.initial_duration;
     }
 
     fn update(&mut self) {
@@ -186,11 +196,30 @@ impl PomoTimer {
     }
 
     fn start(&mut self) {
-        self.deadline = Instant::now() + self.work_duration;
+        // self.deadline = Instant::now() + self.work_duration;
+
+        let duration_to_run = if self.state == PomoTimerState::Inactive {
+            self.time_left
+        } else {
+            self.work_duration
+        };
+
+        self.deadline = Instant::now() + duration_to_run;
         self.state = PomoTimerState::Working;
     }
 
     fn stop(&mut self) {
+        /*
+           초기화 로직이 필요
+        */
+        // self.deadline = Instant::now() + self.work_duration;
+        // self.work_duration = self.initial_duration;
+
+        self.state = PomoTimerState::Inactive;
+    }
+
+    fn pause(&mut self) {
+        // self.time_left();
         self.state = PomoTimerState::Inactive;
     }
 }
