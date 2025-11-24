@@ -70,7 +70,14 @@ fn Timer() -> Element {
             while let Some(TimerCommand) = rx.next().await {
                 match TimerCommand {
                     TimerCommand::Start => {
-                        timer.with_mut(|t| t.start());
+                        // pomotimerstate -> working &&
+                        if timer.read().state == PomoTimerState::Inactive {
+                            timer.with_mut(|t| t.start());
+                        } else if timer.read().state == PomoTimerState::Paused {
+                            // restart가 와야 한다
+                            // timer.with_mut(|t| t.pause());
+                            continue;
+                        }
 
                         loop {
                             if let Ok(Some(command)) = rx.try_next() {
@@ -99,8 +106,14 @@ fn Timer() -> Element {
                     _ => {}
                 }
                 // stop()시 break만나면 여기로 빠져나오는데 여기에 PomoTimer new()로 초기화하는건 어
-                // timer.set(PomoTimer::new(Duration::from_secs(10)));
-                timer.write().reset(initial_duration);
+                if timer.read().state == PomoTimerState::Paused {
+                    continue;
+                    // 남은 시간을 유지한채로 대기
+                } else if timer.read().state == PomoTimerState::Inactive {
+                    timer.set(PomoTimer::new(initial_duration));
+                }
+                // 만약 시간이 다 된거면
+                // timer.write().reset(initial_duration);
                 // timer.with_mut(|t| t.reset(initial_duration));
             }
         }
@@ -123,7 +136,7 @@ fn Timer() -> Element {
 
                     if current_state == PomoTimerState::Working {
                         tx.send(TimerCommand::Pause);
-                    } else {
+                    } else  {
                         tx.send(TimerCommand::Start);
                     }
                 },
@@ -132,6 +145,7 @@ fn Timer() -> Element {
                     match timer.read().state {
                         PomoTimerState::Working => "pause🤣",
                         PomoTimerState::Inactive => "start😎",
+                        PomoTimerState::Paused =>"resume🔥",
                     }
                 }
             }
@@ -156,8 +170,6 @@ enum TimerCommand {
 #[derive(Clone, Copy)]
 struct PomoTimer {
     work_duration: Duration,
-    initial_duration: Duration,
-    time_left: Duration,
     deadline: Instant,
     state: PomoTimerState,
 }
@@ -172,17 +184,15 @@ enum PomoTimerState {
 impl PomoTimer {
     fn new(work_duration: Duration) -> Self {
         Self {
-            work_duration,
-            initial_duration: work_duration,
-            time_left: work_duration,
+            work_duration: work_duration,
             deadline: Instant::now(),
             state: PomoTimerState::Inactive,
         }
     }
 
-    fn reset(&mut self, initial_duration: Duration) {
+    fn reset(&mut self) {
         self.state = PomoTimerState::Inactive;
-        self.work_duration = self.initial_duration;
+        // self.work_duration = self.initial_duration;
     }
 
     fn update(&mut self) {
@@ -196,15 +206,7 @@ impl PomoTimer {
     }
 
     fn start(&mut self) {
-        // self.deadline = Instant::now() + self.work_duration;
-
-        let duration_to_run = if self.state == PomoTimerState::Inactive {
-            self.time_left
-        } else {
-            self.work_duration
-        };
-
-        self.deadline = Instant::now() + duration_to_run;
+        self.deadline += self.work_duration;
         self.state = PomoTimerState::Working;
     }
 
@@ -220,13 +222,19 @@ impl PomoTimer {
 
     fn pause(&mut self) {
         // self.time_left();
-        self.state = PomoTimerState::Inactive;
+        self.state = PomoTimerState::Paused;
     }
 }
 
 impl Display for PomoTimer {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        let total_seconds = self.time_left().as_secs_f64().ceil() as u64;
+        let time_left = match self.state {
+            PomoTimerState::Working => self.time_left(),
+            PomoTimerState::Inactive => self.work_duration,
+            PomoTimerState::Paused => self.time_left(),
+        };
+
+        let total_seconds = time_left.as_secs_f64().ceil() as u64;
         let minutes = total_seconds / 60;
         let seconds = total_seconds % 60;
         write!(f, "{:02}:{:02}", minutes, seconds)
